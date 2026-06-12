@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<!--
+  ============================================================
+  WORLD CUP 2026 — SCORE TRACKER & BRACKET
+  Version: 1.0.0
+  Build date: 2026-06-12
+  Author: Matt Soh (AI-assisted build)
+  Data basis: Official FIFA draw (Dec 2025) + March 2026
+              playoff results; R32 pairings per matches 73-88.
+  Changelog:
+    v1.0.0 (2026-06-12) - Initial release. 12 groups, live
+      standings w/ tiebreakers, best-thirds race, R32-to-Final
+      bracket with penalty toggle, analysis tab, autosave.
+  ============================================================
+-->
+<html lang="en" data-version="1.0.0">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>World Cup 2026 — Score Tracker &amp; Bracket</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F6F7F3;
+  --card:#FFFFFF;
+  --ink:#15202B;
+  --ink-soft:#5A6672;
+  --pitch:#157145;
+  --pitch-soft:#E2F0E8;
+  --amber:#C9851E;
+  --amber-soft:#FAF0DC;
+  --gold:#C9A227;
+  --red:#C8102E;
+  --red-soft:#F9E4E7;
+  --line:#DDE2DC;
+  --radius:10px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:'Barlow',system-ui,sans-serif;
+  background:var(--paper);
+  color:var(--ink);
+  font-size:15px;
+  line-height:1.45;
+}
+/* ---------- Header ---------- */
+header{
+  background:var(--ink);
+  color:#fff;
+  padding:22px 20px 0;
+  border-bottom:4px solid var(--pitch);
+}
+.head-inner{max-width:1280px;margin:0 auto}
+.eyebrow{
+  font-family:'Barlow Condensed';
+  letter-spacing:.22em;
+  font-size:12px;
+  font-weight:600;
+  color:#9DB4A8;
+  text-transform:uppercase;
+}
+h1{
+  font-family:'Barlow Condensed';
+  font-weight:800;
+  font-size:clamp(34px,5vw,54px);
+  letter-spacing:.01em;
+  text-transform:uppercase;
+  line-height:1;
+  margin:4px 0 2px;
+}
+h1 .yr{color:var(--gold)}
+.sub{color:#AEB9C2;font-size:13px;margin-bottom:14px}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{
+  font-family:'Barlow Condensed';
+  font-size:17px;
+  font-weight:700;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  background:transparent;
+  color:#AEB9C2;
+  border:none;
+  padding:10px 18px 12px;
+  cursor:pointer;
+  border-radius:8px 8px 0 0;
+}
+nav button.active{background:var(--paper);color:var(--ink)}
+nav button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+/* ---------- Layout ---------- */
+main{max-width:1280px;margin:0 auto;padding:20px 16px 60px}
+.tab{display:none}
+.tab.active{display:block}
+.toolbar{
+  display:flex;gap:10px;flex-wrap:wrap;align-items:center;
+  margin-bottom:18px;
+}
+.toolbar .note{font-size:12.5px;color:var(--ink-soft);flex:1;min-width:220px}
+.btn{
+  font-family:'Barlow Condensed';font-weight:700;font-size:15px;
+  letter-spacing:.05em;text-transform:uppercase;
+  border:1.5px solid var(--ink);background:var(--card);color:var(--ink);
+  padding:7px 14px;border-radius:8px;cursor:pointer;
+}
+.btn:hover{background:var(--ink);color:#fff}
+.btn.danger{border-color:var(--red);color:var(--red)}
+.btn.danger:hover{background:var(--red);color:#fff}
+.save-flash{font-size:12px;color:var(--pitch);font-weight:600;opacity:0;transition:opacity .3s}
+.save-flash.show{opacity:1}
+/* ---------- Groups ---------- */
+.groups-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(360px,1fr));
+  gap:16px;
+}
+.gcard{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:var(--radius);
+  overflow:hidden;
+}
+.gcard h2{
+  font-family:'Barlow Condensed';font-weight:800;font-size:22px;
+  letter-spacing:.08em;text-transform:uppercase;
+  background:var(--ink);color:#fff;
+  padding:8px 14px;
+  display:flex;justify-content:space-between;align-items:baseline;
+}
+.gcard h2 .done{font-size:12px;font-weight:600;letter-spacing:.1em;color:var(--gold)}
+.fixtures{padding:10px 12px;border-bottom:1px dashed var(--line)}
+.fx{
+  display:grid;
+  grid-template-columns:1fr 44px 14px 44px 1fr;
+  align-items:center;gap:6px;
+  padding:4px 0;
+}
+.fx .t{font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fx .t.home{text-align:right}
+.fx .colon{text-align:center;color:var(--ink-soft);font-weight:700}
+.fx input{
+  width:44px;height:30px;text-align:center;
+  font-family:'Barlow Condensed';font-size:18px;font-weight:700;
+  border:1.5px solid var(--line);border-radius:6px;background:var(--paper);
+  color:var(--ink);
+}
+.fx input:focus{outline:none;border-color:var(--pitch);background:#fff}
+.fx input.filled{border-color:var(--pitch);background:var(--pitch-soft)}
+.standings{width:100%;border-collapse:collapse;font-size:13px}
+.standings th{
+  font-family:'Barlow Condensed';font-weight:700;font-size:12px;
+  letter-spacing:.08em;color:var(--ink-soft);text-transform:uppercase;
+  padding:6px 4px;text-align:center;border-bottom:1px solid var(--line);
+}
+.standings th.tn{text-align:left;padding-left:12px}
+.standings td{padding:6px 4px;text-align:center;border-bottom:1px solid #F0F2EE}
+.standings td.tn{text-align:left;padding-left:12px;font-weight:600;white-space:nowrap}
+.standings td.pts{font-family:'Barlow Condensed';font-weight:800;font-size:16px}
+.standings tr.q1 td,.standings tr.q2 td{background:var(--pitch-soft)}
+.standings tr.q3 td{background:var(--amber-soft)}
+.standings tr.q1 td.tn::after{content:" ▲";color:var(--pitch);font-size:10px}
+.standings tr.q2 td.tn::after{content:" ▲";color:var(--pitch);font-size:10px}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--ink-soft);margin:14px 2px 0;flex-wrap:wrap}
+.legend span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.legend .l1::before{background:var(--pitch-soft);border:1px solid var(--pitch)}
+.legend .l2::before{background:var(--amber-soft);border:1px solid var(--amber)}
+/* ---------- Third place panel ---------- */
+.thirds{
+  margin-top:22px;background:var(--card);border:1px solid var(--line);
+  border-radius:var(--radius);padding:14px 16px;
+}
+.thirds h3, .panel h3{
+  font-family:'Barlow Condensed';font-weight:800;font-size:19px;
+  letter-spacing:.07em;text-transform:uppercase;margin-bottom:8px;
+}
+.thirds table{width:100%;border-collapse:collapse;font-size:13px}
+.thirds th{font-family:'Barlow Condensed';font-size:12px;letter-spacing:.08em;color:var(--ink-soft);text-transform:uppercase;padding:5px 6px;text-align:left;border-bottom:1px solid var(--line)}
+.thirds td{padding:5px 6px;border-bottom:1px solid #F0F2EE}
+.thirds tr.in td{background:var(--pitch-soft);font-weight:600}
+.thirds tr.out td{color:var(--ink-soft)}
+.thirds .hint{font-size:12px;color:var(--ink-soft);margin-top:8px}
+/* ---------- Bracket ---------- */
+.bracket-wrap{overflow-x:auto;padding-bottom:10px}
+.bracket{
+  display:grid;
+  grid-template-columns:repeat(4,230px) 250px;
+  gap:26px;
+  min-width:1190px;
+  align-items:stretch;
+}
+.round{display:flex;flex-direction:column;justify-content:space-around;gap:10px}
+.round-title{
+  font-family:'Barlow Condensed';font-weight:800;font-size:16px;
+  letter-spacing:.12em;text-transform:uppercase;text-align:center;
+  color:var(--ink-soft);padding-bottom:4px;border-bottom:2px solid var(--ink);
+  position:sticky;top:0;background:var(--paper);
+}
+.kmatch{
+  background:var(--card);border:1px solid var(--line);border-radius:8px;
+  padding:6px 8px;position:relative;
+}
+.kmatch .mlabel{
+  font-family:'Barlow Condensed';font-size:11px;font-weight:600;
+  letter-spacing:.1em;color:var(--ink-soft);text-transform:uppercase;
+  display:flex;justify-content:space-between;margin-bottom:3px;
+}
+.krow{
+  display:grid;grid-template-columns:1fr 40px;align-items:center;gap:6px;
+  padding:2px 0;
+}
+.krow .kt{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.krow .kt.tbd{color:#9AA4AD;font-weight:400;font-style:italic;font-size:12px}
+.krow input{
+  width:40px;height:26px;text-align:center;
+  font-family:'Barlow Condensed';font-size:16px;font-weight:700;
+  border:1.5px solid var(--line);border-radius:5px;background:var(--paper);
+}
+.krow input:disabled{background:#F0F1ED;border-color:#E7EAE3}
+.krow input:focus{outline:none;border-color:var(--pitch);background:#fff}
+.krow.winner .kt{color:var(--pitch)}
+.krow.winner .kt::after{content:" ✓";font-size:11px}
+.pens{margin-top:4px;font-size:11.5px;color:var(--ink-soft);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pens button{
+  font-size:11px;border:1px solid var(--line);background:var(--paper);
+  border-radius:5px;padding:2px 7px;cursor:pointer;font-weight:600;color:var(--ink);
+}
+.pens button.sel{background:var(--pitch);border-color:var(--pitch);color:#fff}
+.final-card{
+  border:2px solid var(--gold);
+  box-shadow:0 4px 18px rgba(201,162,39,.18);
+}
+.champion{
+  margin-top:14px;text-align:center;background:var(--ink);color:#fff;
+  border-radius:8px;padding:14px 10px;
+}
+.champion .cl{font-family:'Barlow Condensed';font-size:12px;letter-spacing:.25em;color:var(--gold);text-transform:uppercase}
+.champion .cn{font-family:'Barlow Condensed';font-size:30px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;margin-top:2px}
+/* ---------- Analysis ---------- */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}
+.stat{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:12px 14px;
+}
+.stat .sl{font-family:'Barlow Condensed';font-size:12px;font-weight:700;letter-spacing:.1em;color:var(--ink-soft);text-transform:uppercase}
+.stat .sv{font-family:'Barlow Condensed';font-size:34px;font-weight:800;line-height:1.05;margin-top:2px}
+.stat .sd{font-size:12px;color:var(--ink-soft)}
+.panel{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:14px 16px;margin-bottom:16px;
+}
+.bar-row{display:grid;grid-template-columns:84px 1fr 44px;align-items:center;gap:8px;margin:4px 0}
+.bar-row .bl{font-family:'Barlow Condensed';font-weight:700;font-size:14px;letter-spacing:.05em}
+.bar-track{background:#EEF1EC;border-radius:5px;height:16px;overflow:hidden}
+.bar-fill{height:100%;background:var(--pitch);border-radius:5px;min-width:2px;transition:width .35s}
+.bar-row .bv{font-family:'Barlow Condensed';font-weight:700;text-align:right}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:780px){.two-col{grid-template-columns:1fr}}
+.rank-table{width:100%;border-collapse:collapse;font-size:13px}
+.rank-table th{font-family:'Barlow Condensed';font-size:12px;letter-spacing:.08em;color:var(--ink-soft);text-transform:uppercase;text-align:left;padding:5px 6px;border-bottom:1px solid var(--line)}
+.rank-table td{padding:5px 6px;border-bottom:1px solid #F0F2EE}
+.empty{color:var(--ink-soft);font-size:13px;font-style:italic;padding:6px 0}
+footer{max-width:1280px;margin:0 auto;padding:0 16px 30px;font-size:11.5px;color:var(--ink-soft)}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="head-inner">
+    <div class="eyebrow">Canada · Mexico · United States — 48 Teams · 104 Matches</div>
+    <h1>World Cup <span class="yr">2026</span> Tracker</h1>
+    <div class="sub">Key in scores. Standings, qualification and the knockout bracket update live — Round of 32 → 16 → Quarters → Semis → Final.</div>
+    <nav>
+      <button class="active" data-tab="groups">Group Stage</button>
+      <button data-tab="bracket">Knockout Bracket</button>
+      <button data-tab="analysis">Analysis</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- GROUPS -->
+  <section class="tab active" id="tab-groups">
+    <div class="toolbar">
+      <div class="note">Enter both scores of a fixture to count it. Top 2 of each group qualify automatically; the 8 best third-placed teams join them in the Round of 32.</div>
+      <span class="save-flash" id="saveFlash">Saved</span>
+      <button class="btn" id="demoBtn" title="Fill all group fixtures with random scores">Simulate remaining</button>
+      <button class="btn danger" id="resetBtn">Reset all</button>
+    </div>
+    <div class="groups-grid" id="groupsGrid"></div>
+    <div class="legend">
+      <span class="l1">Direct qualification (1st &amp; 2nd)</span>
+      <span class="l2">3rd place — must rank among the best 8</span>
+    </div>
+    <div class="thirds">
+      <h3>Race of the third-placed teams</h3>
+      <table id="thirdsTable"></table>
+      <div class="hint">Ranked by points → goal difference → goals scored. The top 8 enter the Round of 32; slots follow FIFA's allowed-group allocation (a valid Annex C assignment).</div>
+    </div>
+  </section>
+
+  <!-- BRACKET -->
+  <section class="tab" id="tab-bracket">
+    <div class="toolbar">
+      <div class="note">Teams flow in automatically once their groups are complete. Enter knockout scores; on a draw, pick the penalty-shootout winner.</div>
+    </div>
+    <div class="bracket-wrap">
+      <div class="bracket">
+        <div class="round" id="r32"><div class="round-title">Round of 32</div></div>
+        <div class="round" id="r16"><div class="round-title">Round of 16</div></div>
+        <div class="round" id="rqf"><div class="round-title">Quarter-finals</div></div>
+        <div class="round" id="rsf"><div class="round-title">Semi-finals</div></div>
+        <div class="round" id="rf">
+          <div class="round-title">Final — July 19, MetLife</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ANALYSIS -->
+  <section class="tab" id="tab-analysis">
+    <div class="stat-grid" id="statGrid"></div>
+    <div class="panel">
+      <h3>Goals per group</h3>
+      <div id="groupGoals"></div>
+    </div>
+    <div class="two-col">
+      <div class="panel">
+        <h3>Top attacks (goals scored)</h3>
+        <table class="rank-table" id="topAttack"></table>
+      </div>
+      <div class="panel">
+        <h3>Tightest defences (goals conceded)</h3>
+        <table class="rank-table" id="topDefence"></table>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Biggest results so far</h3>
+      <table class="rank-table" id="bigResults"></table>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <strong>v1.0.0 · build 2026-06-12</strong> — Tiebreakers applied: points → goal difference → goals scored → head-to-head points. Third-place slotting uses FIFA's published allowed-group constraints per Round-of-32 match (one valid assignment; FIFA's Annex C fixes the exact one among 495 scenarios). Groups per the official draw and March 2026 playoff results.
+</footer>
+
+<script>
+/* ================= DATA ================= */
+const GROUPS = {
+  A:[["MEX","Mexico","🇲🇽"],["RSA","South Africa","🇿🇦"],["KOR","South Korea","🇰🇷"],["CZE","Czechia","🇨🇿"]],
+  B:[["CAN","Canada","🇨🇦"],["BIH","Bosnia & Herz.","🇧🇦"],["QAT","Qatar","🇶🇦"],["SUI","Switzerland","🇨🇭"]],
+  C:[["BRA","Brazil","🇧🇷"],["MAR","Morocco","🇲🇦"],["HAI","Haiti","🇭🇹"],["SCO","Scotland","🏴󠁧󠁢󠁳󠁣󠁴󠁿"]],
+  D:[["USA","United States","🇺🇸"],["PAR","Paraguay","🇵🇾"],["AUS","Australia","🇦🇺"],["TUR","Türkiye","🇹🇷"]],
+  E:[["GER","Germany","🇩🇪"],["CUW","Curaçao","🇨🇼"],["CIV","Ivory Coast","🇨🇮"],["ECU","Ecuador","🇪🇨"]],
+  F:[["NED","Netherlands","🇳🇱"],["JPN","Japan","🇯🇵"],["SWE","Sweden","🇸🇪"],["TUN","Tunisia","🇹🇳"]],
+  G:[["BEL","Belgium","🇧🇪"],["EGY","Egypt","🇪🇬"],["IRN","Iran","🇮🇷"],["NZL","New Zealand","🇳🇿"]],
+  H:[["ESP","Spain","🇪🇸"],["CPV","Cape Verde","🇨🇻"],["KSA","Saudi Arabia","🇸🇦"],["URU","Uruguay","🇺🇾"]],
+  I:[["FRA","France","🇫🇷"],["SEN","Senegal","🇸🇳"],["IRQ","Iraq","🇮🇶"],["NOR","Norway","🇳🇴"]],
+  J:[["ARG","Argentina","🇦🇷"],["ALG","Algeria","🇩🇿"],["AUT","Austria","🇦🇹"],["JOR","Jordan","🇯🇴"]],
+  K:[["POR","Portugal","🇵🇹"],["COD","DR Congo","🇨🇩"],["UZB","Uzbekistan","🇺🇿"],["COL","Colombia","🇨🇴"]],
+  L:[["ENG","England","🏴󠁧󠁢󠁥󠁮󠁧󠁿"],["CRO","Croatia","🇭🇷"],["GHA","Ghana","🇬🇭"],["PAN","Panama","🇵🇦"]]
+};
+const TEAM = {};
+for(const g in GROUPS) GROUPS[g].forEach(([c,n,f],i)=>TEAM[c]={code:c,name:n,flag:f,group:g,seed:i});
+
+/* Round-robin pattern per group: MD1 1v2, 3v4 · MD2 1v3, 4v2 · MD3 4v1, 2v3 */
+const FX_PATTERN=[[0,1],[2,3],[0,2],[3,1],[3,0],[1,2]];
+
+/* FIFA Round of 32 (matches 73–88). T-slots reference 3rd-placed allowed groups. */
+const R32_DEF=[
+ {id:73,a:{t:"RU",g:"A"},b:{t:"RU",g:"B"}},
+ {id:74,a:{t:"W",g:"E"},b:{t:"T",allowed:"ABCDF"}},
+ {id:75,a:{t:"W",g:"F"},b:{t:"RU",g:"C"}},
+ {id:76,a:{t:"W",g:"C"},b:{t:"RU",g:"F"}},
+ {id:77,a:{t:"W",g:"I"},b:{t:"T",allowed:"CDFGH"}},
+ {id:78,a:{t:"RU",g:"E"},b:{t:"RU",g:"I"}},
+ {id:79,a:{t:"W",g:"A"},b:{t:"T",allowed:"CEFHI"}},
+ {id:80,a:{t:"W",g:"L"},b:{t:"T",allowed:"EHIJK"}},
+ {id:81,a:{t:"W",g:"D"},b:{t:"T",allowed:"BEFIJ"}},
+ {id:82,a:{t:"W",g:"G"},b:{t:"T",allowed:"AEHIJ"}},
+ {id:83,a:{t:"RU",g:"K"},b:{t:"RU",g:"L"}},
+ {id:84,a:{t:"W",g:"H"},b:{t:"RU",g:"J"}},
+ {id:85,a:{t:"W",g:"B"},b:{t:"T",allowed:"EFGIJ"}},
+ {id:86,a:{t:"W",g:"J"},b:{t:"RU",g:"H"}},
+ {id:87,a:{t:"W",g:"K"},b:{t:"T",allowed:"DEIJL"}},
+ {id:88,a:{t:"RU",g:"D"},b:{t:"RU",g:"G"}}
+];
+/* Round of 16 feeds (official): */
+const R16_DEF=[
+ {id:89,from:[74,77]},{id:90,from:[73,75]},{id:91,from:[76,78]},{id:92,from:[79,80]},
+ {id:93,from:[83,84]},{id:94,from:[81,82]},{id:95,from:[86,88]},{id:96,from:[85,87]}
+];
+const QF_DEF=[{id:97,from:[89,90]},{id:98,from:[93,94]},{id:99,from:[91,92]},{id:100,from:[95,96]}];
+const SF_DEF=[{id:101,from:[97,98]},{id:102,from:[99,100]}];
+const F_DEF={id:104,from:[101,102]};
+
+/* ================= STATE & STORAGE ================= */
+let state={groups:{},ko:{}}; // groups[g] = array of 6 [h,a] scores or null; ko[matchId]={a,b,pen}
+for(const g in GROUPS) state.groups[g]=Array(6).fill(null).map(()=>[null,null]);
+
+const mem={};
+const store={
+  async get(k){ try{ if(window.storage){const r=await window.storage.get(k);return r?r.value:null;} }catch(e){}
+    try{ if(typeof localStorage!=="undefined") return localStorage.getItem(k);}catch(e){}
+    return mem[k]??null; },
+  async set(k,v){ try{ if(window.storage){await window.storage.set(k,v);return;} }catch(e){}
+    try{ if(typeof localStorage!=="undefined"){localStorage.setItem(k,v);return;} }catch(e){}
+    mem[k]=v; }
+};
+let saveTimer=null;
+function saveState(){
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(async()=>{
+    await store.set("wc26-state",JSON.stringify(state));
+    const f=document.getElementById("saveFlash");
+    f.classList.add("show"); setTimeout(()=>f.classList.remove("show"),900);
+  },350);
+}
+
+/* ================= STANDINGS ENGINE ================= */
+function groupFixtures(g){
+  return FX_PATTERN.map((p,i)=>({h:GROUPS[g][p[0]][0],a:GROUPS[g][p[1]][0],idx:i}));
+}
+function computeTable(g){
+  const rows={};
+  GROUPS[g].forEach(([c])=>rows[c]={code:c,P:0,W:0,D:0,L:0,GF:0,GA:0,GD:0,Pts:0});
+  const fxs=groupFixtures(g);
+  fxs.forEach(fx=>{
+    const s=state.groups[g][fx.idx];
+    if(s[0]==null||s[1]==null) return;
+    const H=rows[fx.h],A=rows[fx.a];
+    H.P++;A.P++;H.GF+=s[0];H.GA+=s[1];A.GF+=s[1];A.GA+=s[0];
+    if(s[0]>s[1]){H.W++;A.L++;H.Pts+=3;}
+    else if(s[0]<s[1]){A.W++;H.L++;A.Pts+=3;}
+    else{H.D++;A.D++;H.Pts++;A.Pts++;}
+  });
+  Object.values(rows).forEach(r=>r.GD=r.GF-r.GA);
+  /* head-to-head points for final tiebreak */
+  function h2h(a,b){
+    let pa=0;
+    fxs.forEach(fx=>{
+      const s=state.groups[g][fx.idx];
+      if(s[0]==null||s[1]==null)return;
+      if(fx.h===a&&fx.a===b){ if(s[0]>s[1])pa=3; else if(s[0]===s[1])pa=1; }
+      if(fx.h===b&&fx.a===a){ if(s[1]>s[0])pa=3; else if(s[0]===s[1])pa=1; }
+    });
+    return pa;
+  }
+  const arr=Object.values(rows).sort((x,y)=>
+    y.Pts-x.Pts || y.GD-x.GD || y.GF-x.GF || h2h(y.code,x.code)-h2h(x.code,y.code) || TEAM[x.code].name.localeCompare(TEAM[y.code].name)
+  );
+  const played=state.groups[g].filter(s=>s[0]!=null&&s[1]!=null).length;
+  return {table:arr,complete:played===6,played};
+}
+function allTables(){ const o={}; for(const g in GROUPS)o[g]=computeTable(g); return o; }
+
+/* Best thirds + slot assignment (backtracking on allowed groups) */
+function thirdsRanking(tabs){
+  const list=[];
+  for(const g in GROUPS){ const t=tabs[g].table[2]; list.push({...t,group:g,complete:tabs[g].complete}); }
+  list.sort((a,b)=>b.Pts-a.Pts||b.GD-a.GD||b.GF-a.GF||TEAM[a.code].name.localeCompare(TEAM[b.code].name));
+  return list;
+}
+function assignThirds(qualGroups){
+  const slots=R32_DEF.filter(m=>m.b.t==="T").map(m=>({id:m.id,allowed:m.b.allowed.split("")}));
+  slots.sort((a,b)=>a.allowed.filter(g=>qualGroups.includes(g)).length-b.allowed.filter(g=>qualGroups.includes(g)).length);
+  const used=new Set(),result={};
+  function bt(i){
+    if(i===slots.length)return true;
+    const s=slots[i];
+    for(const g of s.allowed){
+      if(qualGroups.includes(g)&&!used.has(g)){
+        used.add(g);result[s.id]=g;
+        if(bt(i+1))return true;
+        used.delete(g);delete result[s.id];
+      }
+    }
+    return false;
+  }
+  return bt(0)?result:null;
+}
+
+/* Resolve a R32 slot to a team code (or null) */
+function resolveSlot(slot,tabs,thirdMap,thirdQualGroups){
+  if(slot.t==="W"||slot.t==="RU"){
+    const t=tabs[slot.g];
+    if(!t.complete)return null;
+    return t.table[slot.t==="W"?0:1].code;
+  }
+  /* third place */
+  if(!thirdMap)return null;
+  return null; /* replaced below per-match */
+}
+
+/* ================= KNOCKOUT ENGINE ================= */
+function koState(id){ if(!state.ko[id])state.ko[id]={a:null,b:null,pen:null}; return state.ko[id]; }
+function koWinner(id,teamA,teamB){
+  if(!teamA||!teamB)return null;
+  const s=koState(id);
+  if(s.a==null||s.b==null)return null;
+  if(s.a>s.b)return teamA;
+  if(s.b>s.a)return teamB;
+  if(s.pen==="a")return teamA;
+  if(s.pen==="b")return teamB;
+  return null;
+}
+function computeBracket(){
+  const tabs=allTables();
+  const ranking=thirdsRanking(tabs);
+  const allComplete=Object.values(tabs).every(t=>t.complete);
+  let thirdMap=null;
+  if(allComplete){
+    const qual=ranking.slice(0,8).map(r=>r.group);
+    thirdMap=assignThirds(qual);
+  }
+  const teams32={};
+  R32_DEF.forEach(m=>{
+    let a=null,b=null;
+    if(m.a.t!=="T"){const t=tabs[m.a.g]; a=t.complete?t.table[m.a.t==="W"?0:1].code:null;}
+    if(m.b.t!=="T"){const t=tabs[m.b.g]; b=t.complete?t.table[m.b.t==="W"?0:1].code:null;}
+    else if(thirdMap&&thirdMap[m.id]){ b=tabs[thirdMap[m.id]].table[2].code; }
+    teams32[m.id]={a,b};
+  });
+  const winners={};
+  R32_DEF.forEach(m=>winners[m.id]=koWinner(m.id,teams32[m.id].a,teams32[m.id].b));
+  const teamsOf={};
+  function chain(defs){
+    defs.forEach(m=>{
+      const a=winners[m.from[0]]||null,b=winners[m.from[1]]||null;
+      teamsOf[m.id]={a,b};
+      winners[m.id]=koWinner(m.id,a,b);
+    });
+  }
+  chain(R16_DEF);chain(QF_DEF);chain(SF_DEF);chain([F_DEF]);
+  return {tabs,ranking,allComplete,teams32,teamsOf,winners,thirdMap};
+}
+
+/* ================= RENDER: GROUPS ================= */
+function renderGroups(){
+  const grid=document.getElementById("groupsGrid");
+  grid.innerHTML="";
+  const tabs=allTables();
+  for(const g in GROUPS){
+    const card=document.createElement("div");card.className="gcard";
+    const t=tabs[g];
+    let html=`<h2>Group ${g} ${t.complete?'<span class="done">Complete</span>':`<span class="done" style="color:#7E8B96">${t.played}/6 played</span>`}</h2><div class="fixtures">`;
+    groupFixtures(g).forEach(fx=>{
+      const s=state.groups[g][fx.idx];
+      const H=TEAM[fx.h],A=TEAM[fx.a];
+      html+=`<div class="fx">
+        <div class="t home">${H.name} ${H.flag}</div>
+        <input type="number" min="0" max="20" inputmode="numeric" aria-label="${H.name} goals"
+          data-g="${g}" data-i="${fx.idx}" data-s="0" value="${s[0]??""}" class="${s[0]!=null?"filled":""}">
+        <div class="colon">:</div>
+        <input type="number" min="0" max="20" inputmode="numeric" aria-label="${A.name} goals"
+          data-g="${g}" data-i="${fx.idx}" data-s="1" value="${s[1]??""}" class="${s[1]!=null?"filled":""}">
+        <div class="t">${A.flag} ${A.name}</div>
+      </div>`;
+    });
+    html+=`</div><table class="standings">
+      <tr><th>#</th><th class="tn">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th></tr>`;
+    t.table.forEach((r,i)=>{
+      const T=TEAM[r.code];
+      html+=`<tr class="${i===0?"q1":i===1?"q2":i===2?"q3":""}">
+        <td>${i+1}</td><td class="tn">${T.flag} ${T.name}</td>
+        <td>${r.P}</td><td>${r.W}</td><td>${r.D}</td><td>${r.L}</td>
+        <td>${r.GF}</td><td>${r.GA}</td><td>${r.GD>0?"+":""}${r.GD}</td><td class="pts">${r.Pts}</td></tr>`;
+    });
+    html+="</table>";
+    card.innerHTML=html;
+    grid.appendChild(card);
+  }
+  grid.querySelectorAll("input").forEach(inp=>{
+    inp.addEventListener("input",e=>{
+      const {g,i,s}=e.target.dataset;
+      const v=e.target.value===""?null:Math.max(0,Math.min(20,parseInt(e.target.value)||0));
+      state.groups[g][i][s]=v;
+      saveState(); renderAll(document.activeElement);
+    });
+  });
+  renderThirds(tabs);
+}
+function renderThirds(tabs){
+  const ranking=thirdsRanking(tabs);
+  const el=document.getElementById("thirdsTable");
+  let html=`<tr><th>#</th><th>Team</th><th>Grp</th><th>Pts</th><th>GD</th><th>GF</th><th>Status</th></tr>`;
+  ranking.forEach((r,i)=>{
+    const T=TEAM[r.code];
+    const cls=i<8?"in":"out";
+    html+=`<tr class="${cls}"><td>${i+1}</td><td>${T.flag} ${T.name}</td><td>${r.group}</td>
+      <td>${r.Pts}</td><td>${r.GD>0?"+":""}${r.GD}</td><td>${r.GF}</td>
+      <td>${i<8?"Advances":"Eliminated"}${r.complete?"":" (live)"}</td></tr>`;
+  });
+  el.innerHTML=html;
+}
+
+/* ================= RENDER: BRACKET ================= */
+function slotLabel(m,side){
+  const s=m[side];
+  if(s.t==="W")return `Winner Group ${s.g}`;
+  if(s.t==="RU")return `Runner-up Group ${s.g}`;
+  return `3rd of ${s.allowed.split("").join("/")}`;
+}
+function teamHtml(code,fallback){
+  if(code){const T=TEAM[code];return `<span class="kt">${T.flag} ${T.name}</span>`;}
+  return `<span class="kt tbd">${fallback}</span>`;
+}
+function matchCard(id,label,teamA,teamB,phA,phB,isFinal){
+  const s=koState(id);
+  const w=koWinner(id,teamA,teamB);
+  const draw=teamA&&teamB&&s.a!=null&&s.b!=null&&s.a===s.b;
+  const dis=!(teamA&&teamB);
+  return `<div class="kmatch ${isFinal?"final-card":""}" data-m="${id}">
+    <div class="mlabel"><span>${label}</span><span>M${id}</span></div>
+    <div class="krow ${w&&w===teamA?"winner":""}">
+      ${teamHtml(teamA,phA)}
+      <input type="number" min="0" max="20" inputmode="numeric" ${dis?"disabled":""} data-ko="${id}" data-side="a" value="${s.a??""}">
+    </div>
+    <div class="krow ${w&&w===teamB?"winner":""}">
+      ${teamHtml(teamB,phB)}
+      <input type="number" min="0" max="20" inputmode="numeric" ${dis?"disabled":""} data-ko="${id}" data-side="b" value="${s.b??""}">
+    </div>
+    ${draw?`<div class="pens">Pens:
+      <button data-pen="${id}" data-v="a" class="${s.pen==="a"?"sel":""}">${TEAM[teamA].code}</button>
+      <button data-pen="${id}" data-v="b" class="${s.pen==="b"?"sel":""}">${TEAM[teamB].code}</button></div>`:""}
+  </div>`;
+}
+function renderBracket(){
+  const B=computeBracket();
+  const r32=document.getElementById("r32");
+  r32.innerHTML=`<div class="round-title">Round of 32</div>`+
+    R32_DEF.map(m=>matchCard(m.id,"R32",B.teams32[m.id].a,B.teams32[m.id].b,slotLabel(m,"a"),slotLabel(m,"b"),false)).join("");
+  function fill(elId,defs,label){
+    document.getElementById(elId).innerHTML=`<div class="round-title">${label}</div>`+
+      defs.map(m=>matchCard(m.id,label,B.teamsOf[m.id].a,B.teamsOf[m.id].b,`Winner M${m.from[0]}`,`Winner M${m.from[1]}`,false)).join("");
+  }
+  fill("r16",R16_DEF,"Round of 16");
+  fill("rqf",QF_DEF,"Quarter-final");
+  fill("rsf",SF_DEF,"Semi-final");
+  const champ=B.winners[104];
+  document.getElementById("rf").innerHTML=`<div class="round-title">Final — Jul 19</div>`+
+    matchCard(104,"Final",B.teamsOf[104].a,B.teamsOf[104].b,"Winner M101","Winner M102",true)+
+    `<div class="champion"><div class="cl">World Champions</div>
+     <div class="cn">${champ?TEAM[champ].flag+" "+TEAM[champ].name:"— TBD —"}</div></div>`;
+  document.querySelectorAll("[data-ko]").forEach(inp=>{
+    inp.addEventListener("input",e=>{
+      const id=e.target.dataset.ko,side=e.target.dataset.side;
+      const v=e.target.value===""?null:Math.max(0,Math.min(20,parseInt(e.target.value)||0));
+      const s=koState(id); s[side==="a"?"a":"b"]=v;
+      if(s.a==null||s.b==null||s.a!==s.b) s.pen=null;
+      saveState(); renderAll(document.activeElement);
+    });
+  });
+  document.querySelectorAll("[data-pen]").forEach(btn=>{
+    btn.addEventListener("click",e=>{
+      const id=e.target.dataset.pen;
+      koState(id).pen=e.target.dataset.v;
+      saveState(); renderAll();
+    });
+  });
+}
+
+/* ================= RENDER: ANALYSIS ================= */
+function renderAnalysis(){
+  const tabs=allTables();
+  let total=0,played=0,best=null,cleanH=0;
+  const groupG={},teamGF={},teamGA={};
+  for(const g in GROUPS){
+    groupG[g]=0;
+    GROUPS[g].forEach(([c])=>{teamGF[c]=0;teamGA[c]=0;});
+  }
+  for(const g in GROUPS){
+    groupFixtures(g).forEach(fx=>{
+      const s=state.groups[g][fx.idx];
+      if(s[0]==null||s[1]==null)return;
+      played++; const sum=s[0]+s[1]; total+=sum; groupG[g]+=sum;
+      teamGF[fx.h]+=s[0];teamGA[fx.h]+=s[1];teamGF[fx.a]+=s[1];teamGA[fx.a]+=s[0];
+      const margin=Math.abs(s[0]-s[1]);
+      if(!best||sum>best.sum||(sum===best.sum&&margin>best.margin))
+        best={h:fx.h,a:fx.a,s:[...s],sum,margin};
+    });
+  }
+  /* include knockout goals in totals */
+  let koPlayed=0,koGoals=0;
+  Object.values(state.ko).forEach(s=>{if(s.a!=null&&s.b!=null){koPlayed++;koGoals+=s.a+s.b;}});
+  const sg=document.getElementById("statGrid");
+  const avg=played?(total/played).toFixed(2):"—";
+  sg.innerHTML=`
+    <div class="stat"><div class="sl">Group matches played</div><div class="sv">${played}<span style="font-size:18px;color:var(--ink-soft)"> / 72</span></div></div>
+    <div class="stat"><div class="sl">Group-stage goals</div><div class="sv">${total}</div></div>
+    <div class="stat"><div class="sl">Goals per match</div><div class="sv">${avg}</div></div>
+    <div class="stat"><div class="sl">Knockout matches entered</div><div class="sv">${koPlayed}<span style="font-size:18px;color:var(--ink-soft)"> / 16+</span></div></div>
+    <div class="stat"><div class="sl">Knockout goals</div><div class="sv">${koGoals}</div></div>`;
+  const maxG=Math.max(1,...Object.values(groupG));
+  document.getElementById("groupGoals").innerHTML=Object.keys(GROUPS).map(g=>`
+    <div class="bar-row"><div class="bl">Group ${g}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(groupG[g]/maxG*100)}%"></div></div>
+      <div class="bv">${groupG[g]}</div></div>`).join("");
+  function rankTable(elId,map,asc){
+    const arr=Object.keys(map).map(c=>({c,v:map[c],p:tabs[TEAM[c].group].table.find(r=>r.code===c).P}))
+      .filter(x=>x.p>0)
+      .sort((a,b)=>asc?(a.v-b.v||b.p-a.p):(b.v-a.v));
+    const el=document.getElementById(elId);
+    if(!arr.length){el.innerHTML=`<tr><td class="empty">No results yet — enter some scores.</td></tr>`;return;}
+    el.innerHTML=`<tr><th>#</th><th>Team</th><th>Played</th><th>Goals</th></tr>`+
+      arr.slice(0,8).map((x,i)=>`<tr><td>${i+1}</td><td>${TEAM[x.c].flag} ${TEAM[x.c].name}</td><td>${x.p}</td><td>${x.v}</td></tr>`).join("");
+  }
+  rankTable("topAttack",teamGF,false);
+  rankTable("topDefence",teamGA,true);
+  const br=document.getElementById("bigResults");
+  if(!best){br.innerHTML=`<tr><td class="empty">No results yet.</td></tr>`;}
+  else{
+    /* gather top 5 by goals then margin */
+    const all=[];
+    for(const g in GROUPS){groupFixtures(g).forEach(fx=>{
+      const s=state.groups[g][fx.idx];
+      if(s[0]==null||s[1]==null)return;
+      all.push({h:fx.h,a:fx.a,s:[...s],sum:s[0]+s[1],margin:Math.abs(s[0]-s[1]),g});
+    });}
+    all.sort((x,y)=>y.sum-x.sum||y.margin-x.margin);
+    br.innerHTML=`<tr><th>Match</th><th>Score</th><th>Group</th><th>Goals</th></tr>`+
+      all.slice(0,5).map(m=>`<tr><td>${TEAM[m.h].flag} ${TEAM[m.h].name} v ${TEAM[m.a].name} ${TEAM[m.a].flag}</td>
+        <td><strong>${m.s[0]} : ${m.s[1]}</strong></td><td>${m.g}</td><td>${m.sum}</td></tr>`).join("");
+  }
+}
+
+/* ================= GLUE ================= */
+function renderAll(focusEl){
+  let restore=null;
+  if(focusEl&&focusEl.dataset){
+    restore={ko:focusEl.dataset.ko,side:focusEl.dataset.side,g:focusEl.dataset.g,i:focusEl.dataset.i,s:focusEl.dataset.s,val:focusEl.value,selStart:focusEl.selectionStart};
+  }
+  renderGroups(); renderBracket(); renderAnalysis();
+  if(restore){
+    let sel=null;
+    if(restore.ko)sel=document.querySelector(`[data-ko="${restore.ko}"][data-side="${restore.side}"]`);
+    else if(restore.g)sel=document.querySelector(`[data-g="${restore.g}"][data-i="${restore.i}"][data-s="${restore.s}"]`);
+    if(sel){sel.focus();try{sel.setSelectionRange?sel.setSelectionRange(restore.selStart,restore.selStart):null;}catch(e){}}
+  }
+}
+document.querySelectorAll("nav button").forEach(b=>{
+  b.addEventListener("click",()=>{
+    document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
+    document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+    document.getElementById("tab-"+b.dataset.tab).classList.add("active");
+  });
+});
+document.getElementById("demoBtn").addEventListener("click",()=>{
+  for(const g in GROUPS){
+    state.groups[g]=state.groups[g].map(s=>{
+      if(s[0]!=null&&s[1]!=null)return s;
+      const r=()=>{const x=Math.random();return x<0.3?0:x<0.65?1:x<0.85?2:x<0.95?3:4;};
+      return [r(),r()];
+    });
+  }
+  saveState(); renderAll();
+});
+document.getElementById("resetBtn").addEventListener("click",()=>{
+  if(!confirm("Clear all entered scores (groups and knockout)?"))return;
+  for(const g in GROUPS) state.groups[g]=Array(6).fill(null).map(()=>[null,null]);
+  state.ko={};
+  saveState(); renderAll();
+});
+(async function init(){
+  try{
+    const raw=await store.get("wc26-state");
+    if(raw){
+      const loaded=JSON.parse(raw);
+      if(loaded&&loaded.groups)state=loaded;
+    }
+  }catch(e){}
+  renderAll();
+})();
+</script>
+</body>
+</html>
